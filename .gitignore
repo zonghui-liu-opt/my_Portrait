@@ -1,0 +1,15 @@
+.pytest_cache/
+__pycache__/
+**/__pycache__/
+*.pyc
+.DS_Store
+
+# Large or generated assets
+data/raw/
+data/processed/
+models/
+outputs/
+logs/
+
+# External checkout
+DiffSynth-Studio/

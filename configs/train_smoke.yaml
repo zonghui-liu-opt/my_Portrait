@@ -1,0 +1,45 @@
+# Human-readable smoke run record. DiffSynth-Studio uses CLI args, not this YAML.
+framework: DiffSynth-Studio
+framework_commit_checked: bf5faf6
+train_script: DiffSynth-Studio/examples/wanvideo/model_training/train.py
+
+model:
+  id: Wan-AI/Wan2.2-TI2V-5B
+  origin_paths:
+    - "diffusion_pytorch_model*.safetensors"
+    - "models_t5_umt5-xxl-enc-bf16.pth"
+    - "Wan2.2_VAE.pth"
+  dtype: bfloat16
+
+data:
+  dataset_base_path: data/processed
+  dataset_metadata_path: data/processed/metadata.csv
+  data_file_keys: video
+  num_frames: 73
+  fps: 24
+  dynamic_resolution: true
+  buckets:
+    - {width: 512, height: 768}
+    - {width: 768, height: 512}
+
+train:
+  num_processes: 4
+  gradient_accumulation_steps: 4
+  dataset_repeat_for_about_1000_logged_iterations_on_120_clips: 34
+  num_epochs: 1
+  learning_rate: 1.0e-4
+  weight_decay: 0.01
+  save_steps: 200
+  use_gradient_checkpointing: true
+  output_path: outputs/smoke_rank32
+
+scheduler:
+  training_timesteps: 1000
+  loss: FlowMatchSFTLoss
+  prediction_target: "noise - sample"
+  timestep_sampling: "Wan shifted linear grid; random uniform index; empirical training_weight"
+  wan_sigma_shift_default: 5.0
+  sources:
+    - DiffSynth-Studio/diffsynth/diffusion/training_module.py:switch_pipe_to_training_mode
+    - DiffSynth-Studio/diffsynth/diffusion/flow_match.py:set_timesteps_wan
+    - DiffSynth-Studio/diffsynth/diffusion/loss.py:FlowMatchSFTLoss

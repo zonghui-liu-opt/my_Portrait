@@ -1,0 +1,27 @@
+# A800 single-card code-path debug record. DiffSynth-Studio uses CLI args, not this YAML.
+framework: DiffSynth-Studio
+train_script: DiffSynth-Studio/examples/wanvideo/model_training/train.py
+
+data:
+  dataset_base_path: data/processed
+  dataset_metadata_path: data/processed/metadata.csv
+  data_file_keys: video
+  height: 480
+  width: 832
+  num_frames: 49
+
+train:
+  num_processes: 1
+  gradient_accumulation_steps: 2
+  dataset_repeat_for_about_100_steps_on_120_clips: 1
+  num_epochs: 1
+  learning_rate: 1.0e-4
+  weight_decay: 0.01
+  save_steps: 50
+  use_gradient_checkpointing: true
+  output_path: outputs/debug_a800_rank32
+
+lora:
+  base_model: dit
+  target_modules: "q,k,v,o,ffn.0,ffn.2"
+  rank: 32

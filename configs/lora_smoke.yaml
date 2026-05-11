@@ -1,0 +1,10 @@
+# Human-readable record for the DiffSynth CLI LoRA args.
+# Effective executable values are in scripts/run_smoke_b200.sh and scripts/run_debug_a800.sh.
+lora:
+  base_model: dit
+  rank: 32
+  alpha: 32        # DiffSynth does not expose CLI alpha; PEFT default equals rank.
+  dropout: 0.0     # DiffSynth current train.py does not expose LoRA dropout.
+  target_modules: "q,k,v,o,ffn.0,ffn.2"
+  target_modules_source: "DiffSynth-Studio/examples/wanvideo/model_training/lora/Wan2.2-TI2V-5B.sh"
+  remove_prefix_in_ckpt: "pipe.dit."
