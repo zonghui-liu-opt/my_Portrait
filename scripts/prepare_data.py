@@ -145,20 +145,35 @@ def process_video(src: Path, dst: Path, decision: BucketDecision, num_frames: in
         str(dst),
     ]
     if decision.transform == "cover_crop":
-        vf = f"fps={fps},scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1"
-        command = base + ["-vf", vf] + output
+        command = base + ["-vf", build_video_filter(decision, num_frames, fps)] + output
     elif decision.transform == "contain_pad_blur":
         graph = (
             f"[0:v]fps={fps},split=2[bgsrc][fgsrc];"
             f"[bgsrc]scale={width}:{height}:force_original_aspect_ratio=increase,"
             f"crop={width}:{height},gblur=sigma=24[bg];"
             f"[fgsrc]scale={width}:{height}:force_original_aspect_ratio=decrease[fg];"
-            f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1[v]"
+            f"[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,"
+            f"tpad=stop_mode=clone:stop_duration=10,trim=end_frame={num_frames},setpts=N/({fps}*TB)[v]"
         )
         command = base + ["-filter_complex", graph, "-map", "[v]"] + output
     else:
         raise ValueError(f"Unsupported transform: {decision.transform}")
     subprocess.run(command, check=True)
+
+
+def build_video_filter(decision: BucketDecision, num_frames: int, fps: int) -> str:
+    if decision.bucket is None:
+        raise ValueError("Cannot build video filter without a bucket.")
+    width, height = decision.bucket.width, decision.bucket.height
+    if decision.transform != "cover_crop":
+        raise ValueError(f"Unsupported simple filter transform: {decision.transform}")
+    return (
+        f"fps={fps},"
+        f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+        f"crop={width}:{height},setsar=1,"
+        f"tpad=stop_mode=clone:stop_duration=10,"
+        f"trim=end_frame={num_frames},setpts=N/({fps}*TB)"
+    )
 
 
 def process_image(src: Path | None, processed_video: Path, dst: Path, decision: BucketDecision, overwrite: bool) -> None:

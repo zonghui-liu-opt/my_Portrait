@@ -2,7 +2,7 @@ from pathlib import Path
 
 import json
 
-from scripts.prepare_data import build_metadata_row, load_records, parse_buckets
+from scripts.prepare_data import build_metadata_row, build_video_filter, load_records, parse_buckets
 from scripts.portrait_data import Bucket, BucketDecision, extract_caption
 
 
@@ -41,6 +41,24 @@ def test_build_metadata_row_includes_diffsynth_prompt_and_audit_fields():
     assert row["resolution"] == "512x768"
     assert row["transform"] == "cover_crop"
     assert row["source_video"] == "/raw/a.mp4"
+
+
+def test_build_video_filter_pads_and_trims_to_exact_frame_count():
+    decision = BucketDecision(
+        keep=True,
+        bucket=Bucket(768, 512, "landscape"),
+        transform="cover_crop",
+        crop_ratio=0.0,
+        pad_ratio=0.0,
+        reason="ok",
+    )
+
+    vf = build_video_filter(decision, num_frames=73, fps=24)
+
+    assert "fps=24" in vf
+    assert "tpad=stop_mode=clone:stop_duration=10" in vf
+    assert "trim=end_frame=73" in vf
+    assert "setpts=N/(24*TB)" in vf
 
 
 def test_load_records_accepts_user_json_metadata_with_infer_caption(tmp_path):

@@ -1,9 +1,11 @@
 import pytest
+from pathlib import Path
 
 from scripts.portrait_data import (
     Bucket,
     extract_caption,
     latent_geometry,
+    resolve_path,
     select_bucket,
 )
 
@@ -76,3 +78,29 @@ def test_extract_caption_does_not_duplicate_existing_prefix():
         extract_caption(record, prefix="mobile portrait live photo style, ")
         == "mobile portrait live photo style, 人物微笑。"
     )
+
+
+def test_resolve_path_prefers_existing_project_relative_path(tmp_path, monkeypatch):
+    project = tmp_path / "project"
+    metadata_dir = project / "data" / "raw"
+    video = project / "data" / "raw" / "clip.mp4"
+    metadata = metadata_dir / "metadata.json"
+    video.parent.mkdir(parents=True)
+    video.write_bytes(b"placeholder")
+    metadata.write_text("[]")
+    monkeypatch.chdir(project)
+
+    assert resolve_path("data/raw/clip.mp4", metadata) == video.resolve()
+
+
+def test_resolve_path_falls_back_to_metadata_relative_path(tmp_path, monkeypatch):
+    project = tmp_path / "project"
+    metadata_dir = project / "data" / "raw"
+    video = metadata_dir / "clip.mp4"
+    metadata = metadata_dir / "metadata.json"
+    video.parent.mkdir(parents=True)
+    video.write_bytes(b"placeholder")
+    metadata.write_text("[]")
+    monkeypatch.chdir(project)
+
+    assert resolve_path("clip.mp4", metadata) == video.resolve()

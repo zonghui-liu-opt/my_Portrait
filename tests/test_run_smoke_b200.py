@@ -15,3 +15,15 @@ def test_run_smoke_b200_uses_local_model_paths_resolver():
     assert "scripts/resolve_wan22_model_paths.py" in SCRIPT
     assert "--model_paths" in SCRIPT
     assert "--model_id_with_origin_paths" not in SCRIPT
+
+
+def test_run_debug_h20_uses_local_paths_and_small_frame_count():
+    script = Path("scripts/run_debug_h20.sh").read_text()
+
+    assert 'PROCESSED_DIR="${PROCESSED_DIR:-data/processed_h20_debug}"' in script
+    assert 'NUM_FRAMES="${NUM_FRAMES:-73}"' in script
+    assert 'SAVE_STEPS="${SAVE_STEPS:-4}"' in script
+    assert "scripts/resolve_wan22_model_paths.py" in script
+    assert "--model_paths" in script
+    assert "--model_id_with_origin_paths" not in script
+    assert "/root/wan22_spill/models_t5_umt5-xxl-enc-bf16.pth" in script

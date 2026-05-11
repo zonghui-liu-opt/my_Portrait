@@ -133,8 +133,11 @@ def extract_caption(record: dict[str, Any], prefix: str = DEFAULT_PREFIX) -> str
 
 def resolve_path(path: str, metadata_path: Path | None = None) -> Path:
     candidate = Path(path).expanduser()
-    if candidate.is_absolute() or metadata_path is None:
+    if candidate.is_absolute():
         return candidate
+    cwd_candidate = candidate.resolve()
+    if cwd_candidate.exists() or metadata_path is None:
+        return cwd_candidate
     return (metadata_path.parent / candidate).resolve()
 
 
