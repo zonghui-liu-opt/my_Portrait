@@ -1,31 +1,78 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-mkdir -p logs outputs/smoke_rank32
+export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-0}"
+
+RAW_METADATA_PATH="${RAW_METADATA_PATH:-/srv/workspace/Kirin_AI_Workspace/TMG_II/c00946193/Project/DataSet/人像分类/大头照_video_matched.json}"
+WAN22_CHECKPOINT_DIR="${WAN22_CHECKPOINT_DIR:-/srv/workspace/Kirin_AI_Workspace/TMG_I/l00832862/shared_checkpoints/Wan2.2-TI2V-5B}"
+PROCESSED_DIR="${PROCESSED_DIR:-data/processed}"
+PREPARE_LIMIT="${PREPARE_LIMIT:-120}"
+OUTPUT_DIR="${OUTPUT_DIR:-outputs/smoke_rank32}"
+DIFFSYNTH_ROOT="${DIFFSYNTH_ROOT:-DiffSynth-Studio}"
+
+mkdir -p logs "${OUTPUT_DIR}"
+
+if [[ ! -f "${PROCESSED_DIR}/metadata.csv" ]]; then
+  prepare_args=(
+    --metadata "${RAW_METADATA_PATH}"
+    --output-dir "${PROCESSED_DIR}"
+    --overwrite
+  )
+  if [[ -n "${PREPARE_LIMIT}" ]]; then
+    prepare_args+=(--limit "${PREPARE_LIMIT}")
+  fi
+  python scripts/prepare_data.py "${prepare_args[@]}"
+fi
+
+MODEL_PATHS_JSON="$(python scripts/resolve_wan22_model_paths.py "${WAN22_CHECKPOINT_DIR}")"
+train_args=(
+  "${DIFFSYNTH_ROOT}/examples/wanvideo/model_training/train.py"
+  --dataset_base_path "${PROCESSED_DIR}"
+  --dataset_metadata_path "${PROCESSED_DIR}/metadata.csv"
+  --data_file_keys video
+  --num_frames 73
+  --dataset_repeat 34
+  --dataset_num_workers 4
+  --model_paths "${MODEL_PATHS_JSON}"
+  --learning_rate 1e-4
+  --weight_decay 0.01
+  --num_epochs 1
+  --save_steps 200
+  --gradient_accumulation_steps 4
+  --use_gradient_checkpointing
+  --remove_prefix_in_ckpt "pipe.dit."
+  --output_path "${OUTPUT_DIR}"
+  --lora_base_model "dit"
+  --lora_target_modules "q,k,v,o,ffn.0,ffn.2"
+  --lora_rank 32
+  --extra_inputs "input_image"
+)
+
+tokenizer_candidates=()
+if [[ -n "${WAN22_TOKENIZER_PATH:-}" ]]; then
+  tokenizer_candidates+=("${WAN22_TOKENIZER_PATH}")
+fi
+tokenizer_candidates+=(
+  "${WAN22_CHECKPOINT_DIR}/google/umt5-xxl"
+  "${WAN22_CHECKPOINT_DIR}/umt5-xxl"
+  "${WAN22_CHECKPOINT_DIR}/tokenizer"
+)
+for tokenizer_candidate in "${tokenizer_candidates[@]}"; do
+  if [[ -d "${tokenizer_candidate}" ]]; then
+    train_args+=(--tokenizer_path "${tokenizer_candidate}")
+    break
+  fi
+done
+
+echo "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES}"
+echo "RAW_METADATA_PATH=${RAW_METADATA_PATH}"
+echo "WAN22_CHECKPOINT_DIR=${WAN22_CHECKPOINT_DIR}"
+echo "PROCESSED_DIR=${PROCESSED_DIR}"
 
 accelerate launch \
-  --num_processes 4 \
+  --num_processes 1 \
   --num_machines 1 \
   --mixed_precision bf16 \
   --dynamo_backend no \
-  DiffSynth-Studio/examples/wanvideo/model_training/train.py \
-  --dataset_base_path data/processed \
-  --dataset_metadata_path data/processed/metadata.csv \
-  --data_file_keys video \
-  --num_frames 73 \
-  --dataset_repeat 34 \
-  --dataset_num_workers 4 \
-  --model_id_with_origin_paths "Wan-AI/Wan2.2-TI2V-5B:diffusion_pytorch_model*.safetensors,Wan-AI/Wan2.2-TI2V-5B:models_t5_umt5-xxl-enc-bf16.pth,Wan-AI/Wan2.2-TI2V-5B:Wan2.2_VAE.pth" \
-  --learning_rate 1e-4 \
-  --weight_decay 0.01 \
-  --num_epochs 1 \
-  --save_steps 200 \
-  --gradient_accumulation_steps 4 \
-  --use_gradient_checkpointing \
-  --remove_prefix_in_ckpt "pipe.dit." \
-  --output_path "outputs/smoke_rank32" \
-  --lora_base_model "dit" \
-  --lora_target_modules "q,k,v,o,ffn.0,ffn.2" \
-  --lora_rank 32 \
-  --extra_inputs "input_image" \
+  "${train_args[@]}" \
   2>&1 | tee "logs/smoke_rank32_$(date +%Y%m%d_%H%M%S).log"

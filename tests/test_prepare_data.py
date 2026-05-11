@@ -1,7 +1,9 @@
 from pathlib import Path
 
-from scripts.prepare_data import build_metadata_row, parse_buckets
-from scripts.portrait_data import Bucket, BucketDecision
+import json
+
+from scripts.prepare_data import build_metadata_row, load_records, parse_buckets
+from scripts.portrait_data import Bucket, BucketDecision, extract_caption
 
 
 def test_parse_buckets_from_cli_string():
@@ -39,3 +41,31 @@ def test_build_metadata_row_includes_diffsynth_prompt_and_audit_fields():
     assert row["resolution"] == "512x768"
     assert row["transform"] == "cover_crop"
     assert row["source_video"] == "/raw/a.mp4"
+
+
+def test_load_records_accepts_user_json_metadata_with_infer_caption(tmp_path):
+    metadata = tmp_path / "metadata.json"
+    metadata.write_text(
+        json.dumps(
+            [
+                {
+                    "video": "/srv/workspace/data/video/0000_dp0.mp4",
+                    "image": "/srv/workspace/data/大头照/02.jpg",
+                    "id": 0,
+                    "conversations": [
+                        {"from": "gpt", "value": ""},
+                        {"from": "infer", "value": "青年站于阳光洒落的林间，微风轻拂她的发丝与衣角。"},
+                    ],
+                }
+            ],
+            ensure_ascii=False,
+        )
+    )
+
+    records = load_records(metadata, None, None, "fallback")
+
+    assert records[0]["video"] == "/srv/workspace/data/video/0000_dp0.mp4"
+    assert records[0]["image"] == "/srv/workspace/data/大头照/02.jpg"
+    assert extract_caption(records[0], prefix="mobile portrait live photo style, ") == (
+        "mobile portrait live photo style, 青年站于阳光洒落的林间，微风轻拂她的发丝与衣角。"
+    )

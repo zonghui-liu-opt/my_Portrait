@@ -5,6 +5,8 @@ train_script: DiffSynth-Studio/examples/wanvideo/model_training/train.py
 
 model:
   id: Wan-AI/Wan2.2-TI2V-5B
+  checkpoint_dir: /srv/workspace/Kirin_AI_Workspace/TMG_I/l00832862/shared_checkpoints/Wan2.2-TI2V-5B
+  loader: scripts/resolve_wan22_model_paths.py emits DiffSynth --model_paths JSON
   origin_paths:
     - "diffusion_pytorch_model*.safetensors"
     - "models_t5_umt5-xxl-enc-bf16.pth"
@@ -12,6 +14,8 @@ model:
   dtype: bfloat16
 
 data:
+  raw_metadata_path: /srv/workspace/Kirin_AI_Workspace/TMG_II/c00946193/Project/DataSet/人像分类/大头照_video_matched.json
+  raw_metadata_format: json
   dataset_base_path: data/processed
   dataset_metadata_path: data/processed/metadata.csv
   data_file_keys: video
@@ -23,7 +27,8 @@ data:
     - {width: 768, height: 512}
 
 train:
-  num_processes: 4
+  cuda_visible_devices: "0"
+  num_processes: 1
   gradient_accumulation_steps: 4
   dataset_repeat_for_about_1000_logged_iterations_on_120_clips: 34
   num_epochs: 1
