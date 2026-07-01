@@ -9,6 +9,11 @@ PROCESSED_DIR="${PROCESSED_DIR:-data/processed}"
 PREPARE_LIMIT="${PREPARE_LIMIT:-120}"
 OUTPUT_DIR="${OUTPUT_DIR:-outputs/smoke_rank32}"
 DIFFSYNTH_ROOT="${DIFFSYNTH_ROOT:-DiffSynth-Studio}"
+RUN_ID="${RUN_ID:-$(date +%Y%m%d_%H%M%S)}"
+STDOUT_LOG_PATH="${STDOUT_LOG_PATH:-logs/smoke_rank32_${RUN_ID}.log}"
+METRICS_LOG_PATH="${METRICS_LOG_PATH:-logs/smoke_rank32_${RUN_ID}.metrics.jsonl}"
+METRICS_LOG_INTERVAL="${METRICS_LOG_INTERVAL:-1}"
+export PYTHONPATH="${DIFFSYNTH_ROOT}:${PYTHONPATH:-}"
 
 mkdir -p logs "${OUTPUT_DIR}"
 
@@ -46,6 +51,8 @@ train_args=(
   --lora_target_modules "q,k,v,o,ffn.0,ffn.2"
   --lora_rank 32
   --extra_inputs "input_image"
+  --metrics_log_path "${METRICS_LOG_PATH}"
+  --metrics_log_interval "${METRICS_LOG_INTERVAL}"
 )
 
 tokenizer_candidates=()
@@ -68,6 +75,7 @@ echo "CUDA_VISIBLE_DEVICES=${CUDA_VISIBLE_DEVICES}"
 echo "RAW_METADATA_PATH=${RAW_METADATA_PATH}"
 echo "WAN22_CHECKPOINT_DIR=${WAN22_CHECKPOINT_DIR}"
 echo "PROCESSED_DIR=${PROCESSED_DIR}"
+echo "METRICS_LOG_PATH=${METRICS_LOG_PATH}"
 
 accelerate launch \
   --num_processes 1 \
@@ -75,4 +83,4 @@ accelerate launch \
   --mixed_precision bf16 \
   --dynamo_backend no \
   "${train_args[@]}" \
-  2>&1 | tee "logs/smoke_rank32_$(date +%Y%m%d_%H%M%S).log"
+  2>&1 | tee "${STDOUT_LOG_PATH}"

@@ -11,6 +11,11 @@ OUTPUT_DIR="${OUTPUT_DIR:-outputs/debug_h20_rank32}"
 NUM_FRAMES="${NUM_FRAMES:-73}"
 DATASET_REPEAT="${DATASET_REPEAT:-1}"
 SAVE_STEPS="${SAVE_STEPS:-4}"
+RUN_ID="${RUN_ID:-$(date +%Y%m%d_%H%M%S)}"
+STDOUT_LOG_PATH="${STDOUT_LOG_PATH:-logs/debug_h20_rank32_${RUN_ID}.log}"
+METRICS_LOG_PATH="${METRICS_LOG_PATH:-logs/debug_h20_rank32_${RUN_ID}.metrics.jsonl}"
+METRICS_LOG_INTERVAL="${METRICS_LOG_INTERVAL:-1}"
+export PYTHONPATH="${DIFFSYNTH_ROOT}:${PYTHONPATH:-}"
 
 mkdir -p logs "${OUTPUT_DIR}" "${WAN22_CHECKPOINT_DIR}"
 
@@ -43,6 +48,8 @@ train_args=(
   --lora_target_modules "q,k,v,o,ffn.0,ffn.2"
   --lora_rank 32
   --extra_inputs "input_image"
+  --metrics_log_path "${METRICS_LOG_PATH}"
+  --metrics_log_interval "${METRICS_LOG_INTERVAL}"
 )
 
 for tokenizer_candidate in \
@@ -60,6 +67,7 @@ echo "PROCESSED_DIR=${PROCESSED_DIR}"
 echo "WAN22_CHECKPOINT_DIR=${WAN22_CHECKPOINT_DIR}"
 echo "WAN22_T5_SPILL=${WAN22_T5_SPILL}"
 echo "NUM_FRAMES=${NUM_FRAMES}"
+echo "METRICS_LOG_PATH=${METRICS_LOG_PATH}"
 
 accelerate launch \
   --num_processes 1 \
@@ -67,4 +75,4 @@ accelerate launch \
   --mixed_precision bf16 \
   --dynamo_backend no \
   "${train_args[@]}" \
-  2>&1 | tee "logs/debug_h20_rank32_$(date +%Y%m%d_%H%M%S).log"
+  2>&1 | tee "${STDOUT_LOG_PATH}"
